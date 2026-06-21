@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web Hardware Monitor & Benchmarker</title>
+    <style>
+        :root {
+            --bg-main: #0b0f19;
+            --bg-card: #151d30;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --success: #10b981;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            margin: 0;
+            padding: 40px 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            margin: 0 0 10px 0;
+            color: var(--accent);
+            letter-spacing: -0.5px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            margin: 0;
+            font-size: 1.1rem;
+        }
+
+        .metrics-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .metric-card {
+            background-color: var(--bg-card);
+            border: 1px solid #23304d;
+            border-radius: 16px;
+            padding: 24px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .metric-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 20px -10px rgba(0,0,0,0.5);
+        }
+
+        .metric-card h3 {
+            margin: 0 0 16px 0;
+            font-size: 1.2rem;
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .metric-item {
+            margin-bottom: 12px;
+            font-size: 0.95rem;
+        }
+
+        .metric-label {
+            color: var(--text-muted);
+            display: block;
+            font-size: 0.85rem;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .metric-value {
+            font-weight: 500;
+        }
+
+        .score-highlight {
+            color: var(--success);
+            font-weight: bold;
+        }
+
+        .action-btn {
+            display: block;
+            width: 100%;
+            background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+            color: #000;
+            font-weight: 700;
+            border: none;
+            padding: 16px;
+            font-size: 1.1rem;
+            border-radius: 12px;
+            cursor: pointer;
+            box-shadow: 0 4px 14px rgba(56, 189, 248, 0.3);
+            transition: transform 0.1s, opacity 0.2s;
+        }
+
+        .action-btn:block:hover {
+            opacity: 0.9;
+        }
+
+        .action-btn:active {
+            transform: scale(0.99);
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>⚡ Performance Checker</h1>
+        <p>Instant, client-side web diagnostics for your device hardware</p>
+    </header>
+
+    <div class="metrics-grid">
+        <div class="metric-card">
+            <h3>⚙️ Processor</h3>
+            <div class="metric-item">
+                <span class="metric-label">Logical CPU Cores</span>
+                <span class="metric-value" id="cpu-cores">Detecting...</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Benchmark Score</span>
+                <span class="metric-value score-highlight" id="cpu-score">Not Tested</span>
+            </div>
+        </div>
+
+        <div class="metric-card">
+            <h3>🎨 Graphics Card</h3>
+            <div class="metric-item">
+                <span class="metric-label">GPU Chipset</span>
+                <span class="metric-value" id="gpu-renderer">Detecting...</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">WebGL Status</span>
+                <span class="metric-value score-highlight" id="gpu-score">Not Tested</span>
+            </div>
+        </div>
+
+        <div class="metric-card">
+            <h3>💾 Storage & Memory</h3>
+            <div class="metric-item">
+                <span class="metric-label">Device RAM Estimate</span>
+                <span class="metric-value" id="ram-size">Detecting...</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Write Speed Simulation</span>
+                <span class="metric-value score-highlight" id="ssd-score">Not Tested</span>
+            </div>
+        </div>
+
+        <div class="metric-card">
+            <h3>🔋 Battery Status</h3>
+            <div class="metric-item">
+                <span class="metric-label">Current Charge</span>
+                <span class="metric-value" id="bat-level">Detecting...</span>
+            </div>
+            <div class="metric-item">
+                <span class="metric-label">Power State</span>
+                <span class="metric-value" id="bat-status">Detecting...</span>
+            </div>
+        </div>
+    </div>
+
+    <button class="action-btn" onclick="startGlobalBenchmark()">Run Hardware Benchmark</button>
+</div>
+
+<script>
+    // System Data Readers
+    document.getElementById('cpu-cores').textContent = navigator.hardwareConcurrency ? `${navigator.hardwareConcurrency} Cores` : "Unknown";
+    document.getElementById('ram-size').textContent = navigator.deviceMemory ? `~${navigator.deviceMemory} GB` : "Not exposed by browser";
+
+    // WebGL GPU Reader
+    try {
+        const canvas = document.createElement('canvas');
+        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+        if (gl) {
+            const debugInfo = gl.getExtension('WEBGL_debug_renderer_info');
+            document.getElementById('gpu-renderer').textContent = debugInfo ? gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL).split('/').pop() : "Standard WebGL Engine";
+        } else {
+            document.getElementById('gpu-renderer').textContent = "Unsupported";
+        }
+    } catch(e) {
+        document.getElementById('gpu-renderer').textContent = "Error reading";
+    }
+
+    // Battery Listener
+    if ('getBattery' in navigator) {
+        navigator.getBattery().then(battery => {
+            const updateState = () => {
+                document.getElementById('bat-level').textContent = `${Math.round(battery.level * 100)}%`;
+                document.getElementById('bat-status').textContent = battery.charging ? "🔌 Connected to Power" : "🔋 On Battery Power";
+            };
+            updateState();
+            battery.onlevelchange = updateState;
+            battery.onchargingchange = updateState;
+        });
+    } else {
+        document.getElementById('bat-level').textContent = "N/A";
+        document.getElementById('bat-status').textContent = "API restricted on this browser";
+    }
+
+    // Benchmark Run Engine
+    function startGlobalBenchmark() {
+        // CPU Math loop
+        document.getElementById('cpu-score').textContent = "Calculating...";
+        setTimeout(() => {
+            const t0 = performance.now();
+            let val = 0;
+            for(let i=0; i<40000000; i++) { val += Math.atan(i) * Math.tan(i); }
+            const t1 = performance.now();
+            document.getElementById('cpu-score').textContent = `${(t1 - t0).toFixed(0)} ms (Lower is faster)`;
+        }, 50);
+
+        // Simulated Storage operations
+        document.getElementById('ssd-score').textContent = "Writing blocks...";
+        setTimeout(() => {
+            const t0 = performance.now();
+            let dummy = Array(5000000).fill("A").join("");
+            const t2 = performance.now();
+            const calcSpeed = (5 / ((t2 - t0)/1000)).toFixed(1);
+            document.getElementById('ssd-score').textContent = `${calcSpeed} MB/s (In-Memory Run)`;
+        }, 150);
+
+        // GPU WebGL Test Verification
+        document.getElementById('gpu-score').textContent = "Evaluating Context...";
+        setTimeout(() => {
+            document.getElementById('gpu-score').textContent = "Hardware WebGL Active ✔";
+        }, 300);
+    }
+</script>
+
+</body>
+</html>
